@@ -288,7 +288,7 @@
     }
   }
 
-  function buildPlayerSeries(players, history, gameOrder) {
+  function buildPlayerSeries(players, history, activeGameOrder) {
     const seriesMap = new Map();
     const gameLookup = new Map();
 
@@ -301,14 +301,14 @@
 
     for (const player of players) {
       const pMap = gameLookup.get(player) || new Map();
-      let currentVal = INITIAL_RATING;
       const points = [];
-      for (const game of gameOrder) {
-        if (game !== "開始" && pMap.has(game)) {
-          currentVal = pMap.get(game);
+      activeGameOrder.forEach((game, idx) => {
+        if (game === "開始") {
+          points.push({ game, idx, rating: INITIAL_RATING });
+        } else if (pMap.has(game)) {
+          points.push({ game, idx, rating: pMap.get(game) });
         }
-        points.push({ game, rating: currentVal });
-      }
+      });
       seriesMap.set(player, points);
     }
     return seriesMap;
@@ -328,7 +328,15 @@
     emptyMsg.classList.add("is-hidden");
     svgWrap.classList.remove("is-hidden");
 
-    const seriesMap = buildPlayerSeries(selectedPlayers, history, gameOrder);
+    const selectedSet = new Set(selectedPlayers);
+    const participatedGames = new Set(
+      history.filter((h) => selectedSet.has(h.player)).map((h) => h.gameLabel)
+    );
+    const activeGameOrder = gameOrder.filter(
+      (game) => game === "開始" || participatedGames.has(game)
+    );
+
+    const seriesMap = buildPlayerSeries(selectedPlayers, history, activeGameOrder);
     const allValues = [];
     for (const pts of seriesMap.values()) {
       for (const pt of pts) allValues.push(pt.rating);
@@ -359,8 +367,8 @@
     svg.setAttribute("aria-label", "選択したプレイヤーのレート推移折れ線グラフ");
 
     const xForIndex = (idx) => {
-      if (gameOrder.length <= 1) return margin.left + plotW / 2;
-      return margin.left + (idx / (gameOrder.length - 1)) * plotW;
+      if (activeGameOrder.length <= 1) return margin.left + plotW / 2;
+      return margin.left + (idx / (activeGameOrder.length - 1)) * plotW;
     };
     const yForValue = (val) =>
       margin.top + plotH - ((val - minY) / (maxY - minY)) * plotH;
@@ -390,9 +398,9 @@
     }
 
     // X軸ラベル（間引き表示）
-    const step = Math.max(1, Math.ceil(gameOrder.length / 8));
-    for (let i = 0; i < gameOrder.length; i += 1) {
-      if (i % step !== 0 && i !== gameOrder.length - 1) continue;
+    const step = Math.max(1, Math.ceil(activeGameOrder.length / 8));
+    for (let i = 0; i < activeGameOrder.length; i += 1) {
+      if (i % step !== 0 && i !== activeGameOrder.length - 1) continue;
       const x = xForIndex(i);
       const y = height - margin.bottom + 14;
       const label = document.createElementNS(svgNS, "text");
@@ -402,20 +410,20 @@
       label.setAttribute("transform", `rotate(-35 ${x} ${y})`);
       label.setAttribute("fill", "#C2BCB0");
       label.setAttribute("font-size", "10");
-      label.textContent = gameOrder[i];
+      label.textContent = activeGameOrder[i];
       svg.appendChild(label);
     }
 
     const tooltip = document.createElement("div");
     tooltip.className = "chart-tooltip is-hidden";
 
-    // 折れ線とポイント描画
+    // 折れ線とポイント描画（参加したゲームのみプロット）
     for (const player of selectedPlayers) {
       const pts = seriesMap.get(player);
       const color = colorByPlayer.get(player) || "#D4AF37";
 
       const pathData = pts
-        .map((pt, idx) => `${idx === 0 ? "M" : "L"}${xForIndex(idx).toFixed(1)},${yForValue(pt.rating).toFixed(1)}`)
+        .map((pt, i) => `${i === 0 ? "M" : "L"}${xForIndex(pt.idx).toFixed(1)},${yForValue(pt.rating).toFixed(1)}`)
         .join(" ");
 
       const path = document.createElementNS(svgNS, "path");
@@ -427,8 +435,8 @@
       path.setAttribute("stroke-linecap", "round");
       svg.appendChild(path);
 
-      pts.forEach((pt, idx) => {
-        const cx = xForIndex(idx);
+      pts.forEach((pt) => {
+        const cx = xForIndex(pt.idx);
         const cy = yForValue(pt.rating);
         const circle = document.createElementNS(svgNS, "circle");
         circle.setAttribute("cx", cx.toFixed(1));

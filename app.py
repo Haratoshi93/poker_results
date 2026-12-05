@@ -272,21 +272,22 @@ else:
         if not selected_players:
             st.info("プレイヤーを選択してください。")
         else:
-            hist = df_history.copy()
+            hist = df_history[df_history['Player'].isin(selected_players)].copy()
             hist['Game'] = hist['Date'].astype(str) + " (R" + hist['Round'].astype(str) + ")"
             game_order = ["開始"] + list(dict.fromkeys(hist['Game']))
+            order_idx = {g: i for i, g in enumerate(game_order)}
             
-            # 選択されたプレイヤーのデータだけを抽出
-            chart_data = hist.pivot_table(index='Game', columns='Player', values='NewRating', aggfunc='last')
-            available_players = [p for p in selected_players if p in chart_data.columns]
-            chart_data = chart_data[available_players]
-            
-            start_row = pd.DataFrame({p: [INITIAL_RATING] for p in available_players}, index=["開始"])
-            chart_data = pd.concat([start_row, chart_data]).reindex(game_order).ffill()
-            
-            # Altair描画用にデータを変形
-            df_chart = chart_data.reset_index().melt(id_vars='index', var_name='Player', value_name='Rating')
-            df_chart = df_chart.rename(columns={'index': 'Game'})
+            # 参加したゲームのみプロット（不参加ゲームは補完しない）
+            available_players = [p for p in selected_players if p in hist['Player'].unique()]
+            start_rows = pd.DataFrame({
+                'Game': ["開始"] * len(available_players),
+                'Player': available_players,
+                'Rating': [INITIAL_RATING] * len(available_players),
+            })
+            played_rows = hist[['Game', 'Player', 'NewRating']].rename(columns={'NewRating': 'Rating'})
+            df_chart = pd.concat([start_rows, played_rows], ignore_index=True)
+            df_chart['GameOrder'] = df_chart['Game'].map(order_idx)
+            df_chart = df_chart.sort_values(['Player', 'GameOrder'])
             
             # マウスオーバーした線をハイライトする設定
             highlight = alt.selection_point(on='mouseover', fields=['Player'], nearest=True)
@@ -299,6 +300,7 @@ else:
                     x=alt.X('Game:O', sort=game_order, title="ゲーム (日付とラウンド)", axis=alt.Axis(labelAngle=-45)),
                     y=alt.Y('Rating:Q', scale=alt.Scale(zero=False), title="レート"),
                     color=alt.Color('Player:N', legend=alt.Legend(title="プレイヤー")),
+                    order=alt.Order('GameOrder:Q'),
                     # マウスオーバー時のみ線を太く、濃くする（他は薄くする）
                     opacity=alt.condition(highlight, alt.value(1.0), alt.value(0.2)),
                     size=alt.condition(highlight, alt.value(3), alt.value(1)),
