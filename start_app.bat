@@ -1,15 +1,19 @@
 @echo off
-chcp 65001 > nul
+chcp 65001 >nul
+setlocal EnableExtensions
+cd /d "%~dp0"
 
-echo [INFO] Creating virtual environment...
-py -m venv venv
+if not exist "venv\Scripts\python.exe" (
+  echo [INFO] Creating virtual environment...
+  py -m venv venv
+)
 
-echo [INFO] Activating virtual environment and installing dependencies...
+echo [INFO] Installing dependencies...
 call venv\Scripts\activate.bat
-pip install -r requirements.txt
+pip install -r requirements-server.txt
 
-echo [INFO] Starting Streamlit app...
-echo [INFO] Press Ctrl+C in this window to stop the server.
-streamlit run app.py
+echo [INFO] Starting Poker Rating Server on http://127.0.0.1:8080 ...
+uvicorn server:app --host 127.0.0.1 --port 8080
 
 pause
+exit /b 0

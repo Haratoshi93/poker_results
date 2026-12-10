@@ -4,12 +4,8 @@ name: Keep Streamlit Awake
 # A plain curl ping does not count as a visit, and a git commit does not wake a sleeping app.
 # So this workflow opens the app in a real (headless) browser and clicks the wake-up button if shown.
 
+# Disabled scheduled keep-awake after migrating to Google Cloud Run.
 on:
-  schedule:
-    # Every 3 hours (UTC). Shorter than the 12-hour sleep threshold.
-    - cron: '0 * * * *'
-    # Once a month: small commit so GitHub does not disable this schedule after 60 days of no activity.
-    - cron: '0 3 1 * *'
   workflow_dispatch:
 
 jobs:

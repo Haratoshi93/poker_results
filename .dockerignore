@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+.git/
+.github/
+.streamlit/
+.env*
+*.bat
+app.py
+index.html
+record.html
+assets/
+PROJECT_PLAN.md
